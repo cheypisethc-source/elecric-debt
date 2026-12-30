@@ -1,0 +1,26 @@
+{
+  "name": "ឆែកអ្នកជំពាក់ថ្លៃភ្លើង",
+  "short_name": "ឆែកភ្លើង",
+  "description": "កម្មវិធីស្វែងរកអ្នកជំពាក់ថ្លៃភ្លើងរហ័ស ដោយវាយលេខ ៣ ខ្ទង់ និងផ្ទុកឯកសារ Excel ប្រចាំខែ",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#065f46",
+  "theme_color": "#065f46",
+  "lang": "km",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

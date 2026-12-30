@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#065f46" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ឆែកភ្លើង" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <title>ស្វែងរកអ្នកជំពាក់ថ្លៃភ្លើង</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Battambang:wght@400;700&family=Noto+Sans+Khmer:wght@400;500;600;700;800&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Khmer"', '"Battambang"', 'Inter', 'system-ui', 'sans-serif'],
+            num: ['Inter', '"Noto Sans Khmer"', 'system-ui', 'sans-serif']
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    html, body {
+      font-family: 'Noto Sans Khmer', 'Battambang', Inter, system-ui, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .search-input::placeholder { font-size: 0.95rem; font-weight: 400; color: #94a3b8; letter-spacing: normal; }
+    .numpad-btn {
+      transition: transform 0.08s ease, background-color 0.12s ease;
+      user-select: none;
+    }
+    .numpad-btn:active {
+      transform: scale(0.94);
+      background-color: #e2e8f0;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade { animation: fadeSlide 0.18s ease-out forwards; }
+    .toast-enter { animation: fadeSlide 0.2s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+  <div class="max-w-lg mx-auto min-h-screen flex flex-col bg-slate-100">
+    <!-- Top Header -->
+    <header class="bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-700 text-white px-4 pt-5 pb-14 rounded-b-[1.75rem] shadow-md relative">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center shrink-0 border border-white/20">
+            <i data-lucide="zap" class="w-5 h-5 text-amber-300 fill-amber-300"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-lg font-bold leading-snug truncate">ឆែកអ្នកជំពាក់ថ្លៃភ្លើង</h1>
+            <p id="activeFileLabel" class="text-[11px] text-emerald-100/90 truncate flex items-center gap-1">
+              <i data-lucide="file-spreadsheet" class="w-3 h-3 shrink-0"></i>
+              <span id="activeFileName">AgingReport (1).xlsx</span>
+            </p>
+          </div>
+        </div>
+        <button id="openUploadBtn" type="button"
+          class="shrink-0 bg-white text-emerald-800 hover:bg-emerald-50 active:scale-95 transition px-3 py-2 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          <span>បញ្ចូល Excel</span>
+        </button>
+      </div>
+
+      <!-- Compact Summary Stats -->
+      <div class="grid grid-cols-2 gap-2.5 mt-4">
+        <div class="bg-white/12 backdrop-blur-sm border border-white/15 rounded-2xl px-3.5 py-2.5">
+          <div class="text-[11px] text-emerald-100/90 flex items-center gap-1">
+            <i data-lucide="users" class="w-3.5 h-3.5"></i>
+            <span>អតិថិជនសរុប</span>
+          </div>
+          <div class="mt-0.5 text-lg font-extrabold font-num tabular-nums leading-tight">
+            <span id="statCount">109</span> <span class="text-xs font-semibold font-sans text-emerald-100">នាក់</span>
+          </div>
+        </div>
+        <div class="bg-white/12 backdrop-blur-sm border border-white/15 rounded-2xl px-3.5 py-2.5">
+          <div class="text-[11px] text-emerald-100/90 flex items-center gap-1">
+            <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+            <span>សរុបបំណុល</span>
+          </div>
+          <div class="mt-0.5 text-lg font-extrabold font-num tabular-nums leading-tight truncate">
+            <span id="statTotal">28,343,180</span> <span class="text-xs font-bold font-sans text-amber-200">៛</span>
+          </div>
+        </div>
+      </div>
+      <!-- PWA Install & Offline Status Row -->
+      <div class="mt-3 flex items-center justify-between gap-2">
+        <span id="offlineBadge" class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400/25 border border-amber-300/40 text-amber-100 text-[10px] font-bold">
+          <i data-lucide="wifi-off" class="w-3 h-3"></i>
+          <span>កំពុងប្រើ Offline</span>
+        </span>
+        <button id="installAppBtn" type="button"
+          class="ml-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[11px] font-bold transition active:scale-95">
+          <i data-lucide="download" class="w-3.5 h-3.5 text-amber-300"></i>
+          <span>ដំឡើងលើអេក្រង់ទូរស័ព្ទ</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Search Card (overlapping header) -->
+    <main class="px-3.5 -mt-9 flex-1 space-y-3.5 relative z-10">
+      <section class="bg-white rounded-2xl shadow-lg shadow-slate-200/80 border border-slate-200/70 p-4">
+        <!-- Mode Toggle -->
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl w-full">
+            <button id="modeCodeBtn" type="button"
+              class="flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white text-emerald-700 shadow-sm">
+              <i data-lucide="hash" class="w-3.5 h-3.5"></i>
+              <span>លេខ ៣ ខ្ទង់</span>
+            </button>
+            <button id="modeTextBtn" type="button"
+              class="flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-700">
+              <i data-lucide="search" class="w-3.5 h-3.5"></i>
+              <span>ឈ្មោះ / បង្គោល</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search Input -->
+        <div class="relative flex items-center">
+          <div class="absolute left-3.5 text-emerald-600 pointer-events-none">
+            <i id="searchIcon" data-lucide="hash" class="w-5 h-5"></i>
+          </div>
+          <input
+            id="searchInput"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="វាយលេខ ៣ ខ្ទង់ (ឧ. 421)"
+            class="search-input w-full h-14 pl-11 pr-20 rounded-xl bg-slate-50 border-2 border-emerald-500/80 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-emerald-500/15 text-2xl font-extrabold font-num tracking-[0.18em] text-slate-900 transition"
+          />
+          <div class="absolute right-2 flex items-center gap-1">
+            <button id="clearBtn" type="button" aria-label="សម្អាត"
+              class="hidden w-9 h-9 rounded-lg bg-slate-200/80 hover:bg-slate-300 text-slate-600 flex items-center justify-center transition active:scale-90">
+              <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            <button id="togglePadBtn" type="button" aria-label="បើកឬបិទបន្ទះលេខ"
+              class="w-9 h-9 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 flex items-center justify-center transition active:scale-90"
+              title="បន្ទះលេខលើអេក្រង់">
+              <i data-lucide="grid-3x3" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Hint & Quick Examples -->
+        <div id="codeHintRow" class="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+          <span>ឧទាហរណ៍៖ ចុចលេខសាកល្បង</span>
+          <div id="quickChips" class="flex items-center gap-1.5 flex-wrap justify-end"></div>
+        </div>
+
+        <!-- Optional On-Screen Numpad -->
+        <div id="numpad" class="hidden mt-3 pt-3 border-t border-slate-100">
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-key="1" class="numpad-btn h-11 rounded-xl bg-slate-100 font-num font-bold text-lg text-slate-800">1</button>
+            <button type="button" data-key="2" class="numpad-btn h-11 rounded-xl bg-slate-100 font-num font-bold text-lg text-slate-800">2</button>
+            <button type="button" data-key="3" class="numpad-btn h-11 rounded-xl bg-slate-100 font-num font-bold text-lg text-slate-800">3</button>
+            <button type="button" data-key="4" class="numpad-btn h-11 rounded-xl bg-slate-100 font-num font-bold text-lg text-slate-800">4</button>
+            <button type="button" data-key="5" class="numpad-btn h-11 rounded-xl bg-slate-100 font-num font-bold text-lg text-slate-800">5</button>
+            <button type="button" data-key="6" class="numpad-btn h-11 rounded-xl bg-slate-100 font-num font-bold text-lg text-slate-800">6</button>
+            <button type="button" data-key="7" class="numpad-btn h-11 rounded-xl bg-slate-100 font-num font-bold text-lg text-slate-800">7</button>
+            <button type="button" data-key="8" class="numpad-btn h-11 rounded-xl bg-slate-100 font-num font-bold text-lg text-slate-800">8</button>
+            <button type="button" data-key="9" class="numpad-btn h-11 rounded-xl bg-slate-100 font-num font-bold text-lg text-slate-800">9</button>
+            <button type="button" data-key="clear" class="numpad-btn h-11 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs flex items-center justify-center gap-1">សម្អាត</button>
+            <button type="button" data-key="0" class="numpad-btn h-11 rounded-xl bg-slate-100 font-num font-bold text-lg text-slate-800">0</button>
+            <button type="button" data-key="back" class="numpad-btn h-11 rounded-xl bg-slate-200/80 text-slate-700 flex items-center justify-center">
+              <i data-lucide="delete" class="w-5 h-5"></i>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Instant Result Area -->
+      <section id="resultSection" class="space-y-2.5"></section>
+
+      <!-- Browse All Section -->
+      <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+          <button id="toggleListBtn" type="button" class="flex items-center gap-2 text-left min-w-0 flex-1">
+            <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+              <i data-lucide="list" class="w-4 h-4"></i>
+            </span>
+            <div class="min-w-0">
+              <h2 class="text-sm font-bold text-slate-800 leading-tight">បញ្ជីអតិថិជនទាំងអស់</h2>
+              <p class="text-[11px] text-slate-500">ចុចដើម្បីមើល ឬតម្រៀបតាមបំណុល</p>
+            </div>
+          </button>
+          <select id="sortSelect" aria-label="តម្រៀបតាម"
+            class="text-[11px] font-semibold bg-slate-100 border border-slate-200 rounded-lg px-2 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="debt_desc">បំណុលច្រើន→តិច</option>
+            <option value="debt_asc">បំណុលតិច→ច្រើន</option>
+            <option value="pole_asc">លេខបង្គោល</option>
+            <option value="code_asc">លេខកូដ</option>
+          </select>
+        </div>
+
+        <div id="allListContainer" class="divide-y divide-slate-100 max-h-[420px] overflow-y-auto"></div>
+        <div id="listFooter" class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 text-center">
+          <button id="showMoreBtn" type="button" class="text-xs font-bold text-emerald-700 hover:text-emerald-800 py-1 px-3 rounded-lg hover:bg-emerald-50 transition">
+            បង្ហាញទាំងអស់
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Upload Modal -->
+    <div id="uploadModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden animate-fade">
+        <div class="px-5 pt-5 pb-3 flex items-center justify-between border-b border-slate-100">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+              <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-900">បញ្ចូលឯកសារ Excel ថ្មី</h2>
+              <p class="text-[11px] text-slate-500">គាំទ្រ .xlsx, .xls និង .csv</p>
+            </div>
+          </div>
+          <button id="closeUploadBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <label id="dropZone" for="excelFileInput"
+            class="block border-2 border-dashed border-emerald-400 bg-emerald-50/50 hover:bg-emerald-50 transition rounded-2xl p-6 text-center cursor-pointer">
+            <input id="excelFileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-white shadow-sm text-emerald-600 flex items-center justify-center mb-3">
+              <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-bold text-slate-800">ចុចជ្រើសរើសឯកសារ Excel</p>
+            <p class="text-[11px] text-slate-500 mt-1">ទិន្នន័យចាស់នឹងត្រូវជំនួសដោយឯកសារប្រចាំខែថ្មី</p>
+          </label>
+
+          <div class="bg-slate-50 rounded-xl p-3 text-[11px] text-slate-600 space-y-1">
+            <p class="font-bold text-slate-700">ជួរឈរដែលស្គាល់ស្វ័យប្រវត្តិ៖</p>
+            <p>1. លេខកូដអតិថិជន • 2. ឈ្មោះអតិថិជន • 3. បង្គោល • 4. សរុបបំណុល</p>
+            <p class="text-slate-400">ជួរទទេ និងជួរសរុបខាងក្រោមនឹងត្រូវរំលងដោយស្វ័យប្រវត្តិ។</p>
+          </div>
+
+          <div id="uploadError" class="hidden bg-rose-50 border border-rose-200 text-rose-700 rounded-xl px-3.5 py-2.5 text-xs font-medium"></div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <button id="resetDefaultBtn" type="button"
+              class="text-xs font-semibold text-slate-600 hover:text-emerald-700 flex items-center gap-1.5 px-2 py-2 rounded-lg hover:bg-slate-100 transition">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span>ត្រឡប់ទៅឯកសារដើម</span>
+            </button>
+            <button id="doneUploadBtn" type="button"
+              class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition">
+              បិទ
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PWA Install Guide Modal -->
+    <div id="installModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden animate-fade">
+        <div class="px-5 pt-5 pb-3 flex items-center justify-between border-b border-slate-100">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+              <i data-lucide="smartphone" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-900">ដំឡើងលើ Home Screen</h2>
+              <p class="text-[11px] text-slate-500">ប្រើដូច Mobile App ធម្មតា</p>
+            </div>
+          </div>
+          <button id="closeInstallBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="p-5 space-y-3 text-xs text-slate-700">
+          <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-3.5 space-y-1.5">
+            <p class="font-bold text-emerald-900 flex items-center gap-1.5">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+              <span>សម្រាប់ Android (Chrome)</span>
+            </p>
+            <p>1. ចុចប៊ូតុង <span class="font-bold">⋮</span> នៅជ្រុងខាងលើស្ដាំ</p>
+            <p>2. ជ្រើសរើស <span class="font-bold">Add to Home screen</span> ឬ <span class="font-bold">Install app</span></p>
+            <p>3. ចុច <span class="font-bold">Install / Add</span> ដើម្បីរក្សាទុក icon</p>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-1.5">
+            <p class="font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="share" class="w-4 h-4 text-slate-600"></i>
+              <span>សម្រាប់ iPhone (Safari)</span>
+            </p>
+            <p>1. បើកក្នុងកម្មវិធី <span class="font-bold">Safari</span></p>
+            <p>2. ចុចប៊ូតុង <span class="font-bold">Share</span> (រូបសញ្ញាព្រួញឡើងលើ)</p>
+            <p>3. ជ្រើសរើស <span class="font-bold">Add to Home Screen</span> → ចុច <span class="font-bold">Add</span></p>
+          </div>
+
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            បន្ទាប់ពីបញ្ចូលឯកសារ Excel ទិន្នន័យនឹងរក្សាទុកក្នុងទូរស័ព្ទ ហើយអាចបើកឆែកបានលឿនទោះបីសេវាអ៊ីនធឺណិតខ្សោយក៏ដោយ។
+          </p>
+
+          <button id="doneInstallBtn" type="button"
+            class="w-full py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800 transition">
+            យល់ព្រម
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] max-w-[90vw] px-4 py-2.5 rounded-full bg-slate-900 text-white text-xs font-semibold shadow-xl flex items-center gap-2 toast-enter">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+      <span id="toastText"></span>
+    </div>
+  </div>
+
+  <script>
+    // Embedded default data from AgingReport (1).xlsx (109 customers, exact sum 28,343,180 KHR)
+    const DEFAULT_FILE_NAME = "AgingReport (1).xlsx";
+    const DEFAULT_RECORDS = [["000421","ហ៊ុល យ៉ិន","A000",39040],["000555","វ៉ន ភារម្យ","A000",195170],["000862","ទ្រី បញ្ញា","A000",58560],["000867","ប៊ុន ហ៊ុយ","A000",61000],["000880","ហ៊ុល យូរ៉ា","A000",51240],["000899","ជឿន ចិត្រា","A001",21120],["000196","រស់ ធឿន","A006",5760],["000361","ឃុន សារ៉ាក់","A007",228140],["000403","ហួន ប៊ុនរឿន","A008",3040],["000826","លាង ឃុន","A008",92720],["000254","ពៅ ពៅ","A010",57330],["000079","សំ ឡៃ","A013",51240],["000589","ស៊ុំ ធឿន","A014",20640],["000609","កែប ចេក","A014",34770],["000584","ធន់ ង៉ាត់","A016",89060],["000343","សួង សាម៉ឺន","A017",11520],["000543","នូ សាវ៉េន","A022",309180],["000599","រឹម គង់","A022",365840],["000062","ងិន ណឹម","A023",54290],["000392","ទុយ ស៊ីចាន់","A023",639750],["000080","គយ គឹមសៀន","A027",88660],["000378","ឈួន ស្រីល័ក្ខ","A027",57950],["000617","ស៊ុត សេង","A028",3040],["000072","មាស សារុន","A032",90890],["000484","ម៉េត សុត្រា","A033",77110],["000640","មាស ពៅ","A033",75640],["000075","តេង ប៉ោ","A034",200690],["000618","ស្មាតអាស្យាត្រា ខូអិលធីឌី","A371",3546340],["000839","នួន ស៊ីថា","A373",80520],["000373","តុប សុគន្ឋ","A038",162060],["000513","សាន់ តូច","A039",203380],["000087","កេង ស្រីស្រស់","A041",71370],["000463","ប៊ុន រី","A041",278130],["000413","អ៊ុំ សុផល","A043",82350],["000161","ចេង ចន្ទតារា","A051",96380],["000165","លាង សាម៉េធ","A054",5700],["000620","ពៅ សាវឿន","A056",306830],["000277","ចៀន","A058",2660],["000113","សោម សំអ៊ុល","A062",116510],["000132","ឆោម យ៉ុង","A062",61000],["000749","ផល លីដា","A063",338550],["000114","ឈុំ ថា","A064",53680],["000186","មិន សុជាតិ","A066",34080],["000649","សុខ ភា","B002",1198440],["000009","សំ សារិន","B004",24000],["000124","ទុយ យ៉ូត","B004",37210],["000195","យិុន សំឡូត","B005",387380],["000015","យិន មូវ","B007",456110],["000538","រស់ សាប់","B009",30240],["000109","ពៅ សុខសាន","B011",16320],["000024","ម៉ុក ម៉ាក់","B012",1196360],["000025","សឹម យន","B012",66490],["000226","យ៉ា","B015",52460],["000858","អាង រិទ្ធី","B015",104310],["000031","លាស់ ស៊ីភឿន","B016",671950],["000033","អៀង ថារិទ្ធ","B017",277400],["000887","សរ សីលា","B017",67100],["000641","ម៉េត ស៊ីអេង","B018",380],["000665","សេង នីន","B018",152500],["000466","យិន សាវ៉េត","B020",133590],["000844","រ៉ន ចាន់ធូ","B021",76860],["000803","សំ សុភ័ត្រា","B022",37210],["000773","ពេជ ចាន់រ៉ា","B024",21600],["000213","ជិន ចាន់រី","B028",90890],["000539","មៀច អាត","B028",67100],["000705","ចេត ដូងនេត្រា","B028",2847540],["000737","ម៉ៅ វី","B028",380],["000048","ឈុន អេង","B280",158410],["000541","រ៉ន ចាន់រី","B280",87840],["000766","ថុន ស៊ីផារី","B280",423680],["000276","ហួន ភាព","B281",227760],["000550","នី លឹមហួត","B282",92720],["000756","វ័ន សុភារិទ្ធ","B282",160430],["000410","យុង ស្រីមុំ","B031",55510],["000804","ម៉ៃ សុឃីម","B031",321930],["000701","ឈុំ ផាត់","B032",599240],["000579","ម៉ុត សុភក្រ័","B033",545180],["000580","សៀង ស៊ីណាត","B033",46970],["000768","ផឹង ស៊ីណាល់","B035",22080],["000256","យ៉ង់ ម៉ាច","B036",1160120],["000818","កង ចន្ធី","B361",39840],["000322","ម៉ម សំអុល","B037",92720],["000630","សេត ដា","B037",56120],["000713","អ៊ិន ម៉ៃយ៉ា","B039",92720],["000616","កុល នឿន","B041",2280],["000236","សួន បូណា","B042",409530],["000670","ឌួង ម៉ាលី","B044",204960],["000242","កែ វុទ្ឋី","B045",283040],["000246","ចាន់ សារឹម","B045",1042440],["000315","អ៊ឹម សឿង","B045",214620],["000615","ខេន សុភា","B045",229360],["000248","អ៊ិន ចន","B047",1422800],["000249","នុប ដុស","B047",83040],["000313","ប៉ាន់ ស៊ីម៉ន","B048",129320],["000470","អ៊ិន ស៊ីណន","B048",9120],["000535","ព្រំ ម៉ី","B050",217430],["000582","ម៉េង ហ៊ី","C000",537500],["000298","រ័ត្ឆ ណេត","C016",59170],["000046","ពន្លឺ ភក្តី","C022",116270],["000830","ហង្ស ច័ន្ទសុវណ្ណី","C022",2004530],["000807","ទូច សុខចាន់","C106",8640],["000093","ឆាយ ឆៃយ៉ា","C117",93940],["000873","ម៉ែន ចន្ធី","C012",65270],["000098","ម៉ែន ច័ន្ទ","C073",276920],["000776","គឹម លាង","C073",33550],["000891","ជា ណា","C086",21120],["000570","ម៉ូ សុផា","C087",164980],["000594","ចក់ សុផាត","C094",34160],["000888","ស៊្រុន ចិន្តា","C097",59170]];
+    const STORAGE_KEY = "kh_electric_debt_data_v1";
+
+    let records = [];
+    let activeFileName = DEFAULT_FILE_NAME;
+    let searchMode = "code"; // "code" | "text"
+    let showAllRows = false;
+    let numpadOpen = false;
+    let toastTimer = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function cleanText(val) {
+      if (val === null || val === undefined) return "";
+      return String(val)
+        .replace(/[\u200b\u200c\u200d\ufeff]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function parseDebt(val) {
+      if (typeof val === "number" && Number.isFinite(val)) return Math.round(val);
+      const s = cleanText(val).replace(/[,៛\s]/g, "");
+      const n = Number(s);
+      return Number.isFinite(n) ? Math.round(n) : 0;
+    }
+
+    function formatKHR(num) {
+      return Number(num || 0).toLocaleString("en-US");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function normalizeRecord(arr) {
+      const code = cleanText(arr[0]);
+      const name = cleanText(arr[1]);
+      const pole = cleanText(arr[2]);
+      const debt = parseDebt(arr[3]);
+      return { code, name, pole, debt, last3: code.slice(-3) };
+    }
+
+    function loadInitialData() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && Array.isArray(parsed.rows) && parsed.rows.length > 0) {
+            records = parsed.rows.map(normalizeRecord);
+            activeFileName = parsed.fileName || "Excel Uploaded";
+            return;
+          }
+        }
+      } catch (e) {
+        // Ignore storage errors safely
+      }
+      records = DEFAULT_RECORDS.map(normalizeRecord);
+      activeFileName = DEFAULT_FILE_NAME;
+    }
+
+    function saveDataToStorage(fileName, rawRows) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          fileName,
+          updatedAt: new Date().toISOString(),
+          rows: rawRows
+        }));
+      } catch (e) {
+        // Ignore quota / storage restrictions
+      }
+    }
+
+    function clearStorage() {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const toast = $("toast");
+      $("toastText").textContent = msg;
+      toast.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add("hidden"), 2500);
+    }
+
+    function updateSummary() {
+      const total = records.reduce((sum, r) => sum + r.debt, 0);
+      $("statCount").textContent = records.length.toLocaleString("en-US");
+      $("statTotal").textContent = formatKHR(total);
+      $("activeFileName").textContent = activeFileName;
+
+      // Update quick example chips from first 3 real records
+      const chipsWrap = $("quickChips");
+      const samples = records.slice(0, 3);
+      chipsWrap.innerHTML = samples.map(r => `
+        <button type="button" data-sample="${escapeHtml(r.last3)}"
+          class="px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-num font-bold text-[11px] border border-emerald-200/80 transition active:scale-95">
+          ${escapeHtml(r.last3)}
+        </button>
+      `).join("");
+      chipsWrap.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          setMode("code");
+          $("searchInput").value = btn.dataset.sample;
+          handleSearch();
+        });
+      });
+    }
+
+    function setMode(mode) {
+      searchMode = mode;
+      const input = $("searchInput");
+      if (mode === "code") {
+        $("modeCodeBtn").className = "flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white text-emerald-700 shadow-sm";
+        $("modeTextBtn").className = "flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-700";
+        input.setAttribute("inputmode", "numeric");
+        input.placeholder = "វាយលេខ ៣ ខ្ទង់ (ឧ. 421)";
+        input.classList.add("tracking-[0.18em]", "font-num", "text-2xl");
+        input.classList.remove("text-base", "tracking-normal");
+        $("codeHintRow").classList.remove("hidden");
+        $("togglePadBtn").classList.remove("hidden");
+      } else {
+        $("modeTextBtn").className = "flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white text-emerald-700 shadow-sm";
+        $("modeCodeBtn").className = "flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-700";
+        input.setAttribute("inputmode", "text");
+        input.placeholder = "វាយឈ្មោះ ឬលេខបង្គោល (ឧ. A001)";
+        input.classList.remove("tracking-[0.18em]", "font-num", "text-2xl");
+        input.classList.add("text-base", "tracking-normal");
+        $("codeHintRow").classList.add("hidden");
+        $("togglePadBtn").classList.add("hidden");
+        $("numpad").classList.add("hidden");
+        numpadOpen = false;
+      }
+      input.focus();
+      handleSearch();
+    }
+
+    function copyCustomerInfo(r) {
+      const text = `ឈ្មោះ: ${r.name}\nលេខកូដ: ${r.code}\nបង្គោល: ${r.pole || "-"}\nចំនួនជំពាក់: ${formatKHR(r.debt)} ៛`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast("បានចម្លងព័ត៌មានអតិថិជន"))
+          .catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("បានចម្លងព័ត៌មានអតិថិជន");
+      } catch (e) {
+        showToast("មិនអាចចម្លងបានទេ");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function highlightCode(code, query) {
+      const safeCode = escapeHtml(code);
+      if (!query) return safeCode;
+      if (code.endsWith(query)) {
+        const head = escapeHtml(code.slice(0, code.length - query.length));
+        const tail = escapeHtml(query);
+        return `<span class="text-slate-400">${head}</span><span class="text-emerald-700 bg-emerald-100 px-1 rounded">${tail}</span>`;
+      }
+      return safeCode;
+    }
+
+    function renderResultCard(r, query, isSingle) {
+      const debtTierClass = r.debt >= 500000
+        ? "bg-rose-50 border-rose-200 text-rose-700"
+        : r.debt >= 150000
+          ? "bg-amber-50 border-amber-200 text-amber-800"
+          : "bg-emerald-50 border-emerald-200 text-emerald-800";
+
+      return `
+        <article class="bg-white rounded-2xl border-2 border-emerald-500/70 shadow-md shadow-emerald-900/5 overflow-hidden animate-fade">
+          <div class="p-4">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <p class="text-[11px] font-semibold text-slate-500">ឈ្មោះអតិថិជន</p>
+                <h3 class="${isSingle ? "text-xl" : "text-lg"} font-extrabold text-slate-900 leading-snug mt-0.5 break-words">
+                  ${escapeHtml(r.name || "គ្មានឈ្មោះ")}
+                </h3>
+              </div>
+              <span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-900 text-white font-num text-sm font-bold shadow-sm">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-300"></i>
+                ${escapeHtml(r.pole || "-")}
+              </span>
+            </div>
+
+            <!-- Debt Big Banner -->
+            <div class="mt-3.5 rounded-2xl border px-4 py-3 flex items-center justify-between gap-2 ${debtTierClass}">
+              <div>
+                <p class="text-[11px] font-bold opacity-80">ចំនួនជំពាក់លុយ</p>
+                <p class="text-2xl sm:text-3xl font-extrabold font-num tabular-nums leading-tight mt-0.5">
+                  ${formatKHR(r.debt)} <span class="text-base font-bold font-sans">៛</span>
+                </p>
+              </div>
+              <button type="button" data-copy="${escapeHtml(r.code)}"
+                class="copy-btn shrink-0 h-10 px-3 rounded-xl bg-white/90 hover:bg-white text-slate-700 border border-slate-200/80 shadow-sm text-xs font-bold flex items-center gap-1.5 active:scale-95 transition">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span>ចម្លង</span>
+              </button>
+            </div>
+
+            <!-- Code Footer -->
+            <div class="mt-3 flex items-center justify-between text-xs text-slate-500 pt-2.5 border-t border-slate-100">
+              <span>លេខកូដអតិថិជន</span>
+              <span class="font-num font-bold text-sm tracking-wider">${highlightCode(r.code, query)}</span>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function handleSearch() {
+      const raw = $("searchInput").value;
+      const q = cleanText(raw);
+      $("clearBtn").classList.toggle("hidden", q.length === 0);
+
+      const section = $("resultSection");
+      if (!q) {
+        section.innerHTML = "";
+        return;
+      }
+
+      let matches = [];
+      let normalizedCodeQ = q;
+      if (searchMode === "code") {
+        // Convert Khmer digits to ASCII digits if entered
+        const khmerMap = { "០":"0","១":"1","២":"2","៣":"3","៤":"4","៥":"5","៦":"6","៧":"7","៨":"8","៩":"9" };
+        normalizedCodeQ = q.replace(/[០-៩]/g, ch => khmerMap[ch]).replace(/\D/g, "");
+        if (!normalizedCodeQ) {
+          section.innerHTML = "";
+          return;
+        }
+        // Prioritize exact last-3-digits / suffix match, then contains
+        const exactSuffix = records.filter(r => r.code.endsWith(normalizedCodeQ));
+        const contains = records.filter(r => !r.code.endsWith(normalizedCodeQ) && r.code.includes(normalizedCodeQ));
+        matches = normalizedCodeQ.length >= 3 ? [...exactSuffix, ...contains] : exactSuffix.length ? exactSuffix : contains;
+      } else {
+        const low = q.toLowerCase();
+        matches = records.filter(r =>
+          r.name.toLowerCase().includes(low) ||
+          r.pole.toLowerCase().includes(low) ||
+          r.code.toLowerCase().includes(low)
+        );
+      }
+
+      if (matches.length === 0) {
+        section.innerHTML = `
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-5 text-center animate-fade">
+            <div class="w-11 h-11 mx-auto rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mb-2">
+              <i data-lucide="search-x" class="w-5 h-5"></i>
+            </div>
+            <p class="text-sm font-bold text-slate-700">រកមិនឃើញលេខ «${escapeHtml(q)}» ទេ</p>
+            <p class="text-xs text-slate-500 mt-1">អតិថិជននេះប្រហែលជាបានបង់រួច ឬវាយលេខខុស</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      const headerBadge = matches.length > 1
+        ? `<div class="flex items-center justify-between px-1">
+             <span class="text-xs font-bold text-emerald-700">រកឃើញ ${matches.length} អតិថិជន</span>
+             ${matches.length > 20 ? `<span class="text-[11px] text-slate-500">បង្ហាញ 20 ដំបូង</span>` : ""}
+           </div>`
+        : "";
+
+      const displayed = matches.slice(0, 20);
+      section.innerHTML = headerBadge + displayed.map(r => renderResultCard(r, searchMode === "code" ? normalizedCodeQ : "", displayed.length === 1)).join("");
+
+      section.querySelectorAll(".copy-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const found = records.find(x => x.code === btn.dataset.copy);
+          if (found) copyCustomerInfo(found);
+        });
+      });
+      lucide.createIcons();
+    }
+
+    function renderAllList() {
+      const sortBy = $("sortSelect").value;
+      const sorted = [...records].sort((a, b) => {
+        if (sortBy === "debt_desc") return b.debt - a.debt;
+        if (sortBy === "debt_asc") return a.debt - b.debt;
+        if (sortBy === "pole_asc") return a.pole.localeCompare(b.pole);
+        return a.code.localeCompare(b.code);
+      });
+
+      const limit = showAllRows ? sorted.length : 12;
+      const visible = sorted.slice(0, limit);
+
+      $("allListContainer").innerHTML = visible.map(r => `
+        <button type="button" data-code="${escapeHtml(r.code)}"
+          class="list-row w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-emerald-50/60 active:bg-emerald-50 transition text-left">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="shrink-0 w-11 h-9 rounded-lg bg-slate-100 text-emerald-700 font-num font-extrabold text-sm flex items-center justify-center border border-slate-200/80">
+              ${escapeHtml(r.last3)}
+            </span>
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-slate-800 truncate">${escapeHtml(r.name || "គ្មានឈ្មោះ")}</p>
+              <p class="text-[11px] text-slate-500 font-num">បង្គោល: <span class="font-bold text-slate-700">${escapeHtml(r.pole || "-")}</span> • កូដ: ${escapeHtml(r.code)}</p>
+            </div>
+          </div>
+          <div class="shrink-0 text-right">
+            <p class="text-sm font-extrabold font-num tabular-nums ${r.debt >= 500000 ? "text-rose-600" : "text-slate-800"}">
+              ${formatKHR(r.debt)} <span class="text-[11px] font-sans">៛</span>
+            </p>
+          </div>
+        </button>
+      `).join("");
+
+      $("allListContainer").querySelectorAll(".list-row").forEach(row => {
+        row.addEventListener("click", () => {
+          const code = row.dataset.code;
+          setMode("code");
+          $("searchInput").value = code;
+          handleSearch();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
+
+      const footer = $("listFooter");
+      if (sorted.length <= 12) {
+        footer.classList.add("hidden");
+      } else {
+        footer.classList.remove("hidden");
+        $("showMoreBtn").textContent = showAllRows
+          ? "បង្រួមបញ្ជី"
+          : `បង្ហាញទាំងអស់ (${sorted.length} នាក់)`;
+      }
+    }
+
+    function detectColumnIndices(headerRow) {
+      const norm = (s) => cleanText(s).toLowerCase();
+      const idx = { code: -1, name: -1, pole: -1, debt: -1 };
+      headerRow.forEach((cell, i) => {
+        const h = norm(cell);
+        if (!h) return;
+        if (idx.code === -1 && (h.includes("លេខកូដ") || h.includes("កូដ") || h.includes("code") || h.includes("id"))) idx.code = i;
+        else if (idx.name === -1 && (h.includes("ឈ្មោះ") || h.includes("name") || h.includes("customer"))) idx.name = i;
+        else if (idx.pole === -1 && (h.includes("បង្គោល") || h.includes("pole"))) idx.pole = i;
+        else if (idx.debt === -1 && (h.includes("បំណុល") || h.includes("សរុប") || h.includes("ជំពាក់") || h.includes("amount") || h.includes("total") || h.includes("balance"))) idx.debt = i;
+      });
+      if (idx.code === -1) idx.code = 0;
+      if (idx.name === -1) idx.name = 1;
+      if (idx.pole === -1) idx.pole = 2;
+      if (idx.debt === -1) idx.debt = 3;
+      return idx;
+    }
+
+    function handleExcelFile(file) {
+      if (!file) return;
+      $("uploadError").classList.add("hidden");
+      if (typeof XLSX === "undefined") {
+        $("uploadError").textContent = "មិនអាចផ្ទុកកម្មវិធីអាន Excel បានទេ។ សូមពិនិត្យអ៊ីនធឺណិត រួចសាកល្បងម្ដងទៀត។";
+        $("uploadError").classList.remove("hidden");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: "array" });
+          if (!wb.SheetNames.length) throw new Error("ឯកសារគ្មាន Sheet ទេ");
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" });
+          if (!rows.length) throw new Error("ឯកសារទទេ");
+
+          // Find header row (first non-empty row within top 10)
+          let headerIdx = 0;
+          for (let i = 0; i < Math.min(rows.length, 10); i++) {
+            if (rows[i].some(c => cleanText(c) !== "")) {
+              headerIdx = i;
+              break;
+            }
+          }
+          const cols = detectColumnIndices(rows[headerIdx]);
+          const parsed = [];
+          for (let r = headerIdx + 1; r < rows.length; r++) {
+            const row = rows[r];
+            if (!row || !row.length) continue;
+            const code = cleanText(row[cols.code]);
+            const name = cleanText(row[cols.name]);
+            const pole = cleanText(row[cols.pole]);
+            const debt = parseDebt(row[cols.debt]);
+            // Skip blank rows or summary/total rows without a customer code
+            if (!code) continue;
+            if (/^(សរុប|total)/i.test(code)) continue;
+            parsed.push([code, name, pole, debt]);
+          }
+
+          if (parsed.length === 0) {
+            throw new Error("រកមិនឃើញទិន្នន័យអតិថិជននៅក្នុងឯកសារនេះទេ។");
+          }
+
+          records = parsed.map(normalizeRecord);
+          activeFileName = file.name;
+          saveDataToStorage(activeFileName, parsed);
+          updateSummary();
+          renderAllList();
+          $("searchInput").value = "";
+          handleSearch();
+          closeUploadModal();
+          showToast(`បានបញ្ចូលជោគជ័យ៖ ${records.length} អតិថិជន`);
+        } catch (err) {
+          $("uploadError").textContent = "មានបញ្ហាពេលអានឯកសារ៖ " + (err.message || "ទម្រង់ឯកសារមិនត្រឹមត្រូវ");
+          $("uploadError").classList.remove("hidden");
+        }
+      };
+      reader.onerror = () => {
+        $("uploadError").textContent = "មិនអាចអានឯកសារនេះបានទេ។";
+        $("uploadError").classList.remove("hidden");
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function openUploadModal() {
+      $("uploadError").classList.add("hidden");
+      $("excelFileInput").value = "";
+      $("uploadModal").classList.remove("hidden");
+    }
+
+    function closeUploadModal() {
+      $("uploadModal").classList.add("hidden");
+    }
+
+    // Bind events
+    $("searchInput").addEventListener("input", handleSearch);
+    $("clearBtn").addEventListener("click", () => {
+      $("searchInput").value = "";
+      $("searchInput").focus();
+      handleSearch();
+    });
+    $("modeCodeBtn").addEventListener("click", () => setMode("code"));
+    $("modeTextBtn").addEventListener("click", () => setMode("text"));
+    $("togglePadBtn").addEventListener("click", () => {
+      numpadOpen = !numpadOpen;
+      $("numpad").classList.toggle("hidden", !numpadOpen);
+    });
+
+    $("numpad").querySelectorAll("button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.key;
+        const input = $("searchInput");
+        if (key === "clear") input.value = "";
+        else if (key === "back") input.value = input.value.slice(0, -1);
+        else input.value += key;
+        handleSearch();
+      });
+    });
+
+    $("sortSelect").addEventListener("change", renderAllList);
+    $("showMoreBtn").addEventListener("click", () => {
+      showAllRows = !showAllRows;
+      renderAllList();
+    });
+    $("toggleListBtn").addEventListener("click", () => {
+      $("allListContainer").classList.toggle("hidden");
+    });
+
+    $("openUploadBtn").addEventListener("click", openUploadModal);
+    $("closeUploadBtn").addEventListener("click", closeUploadModal);
+    $("doneUploadBtn").addEventListener("click", closeUploadModal);
+    $("uploadModal").addEventListener("click", (e) => {
+      if (e.target === $("uploadModal")) closeUploadModal();
+    });
+    $("excelFileInput").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) handleExcelFile(file);
+    });
+
+    // Drag & drop support
+    const dropZone = $("dropZone");
+    ["dragenter", "dragover"].forEach(ev => {
+      dropZone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropZone.classList.add("bg-emerald-100");
+      });
+    });
+    ["dragleave", "drop"].forEach(ev => {
+      dropZone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove("bg-emerald-100");
+      });
+    });
+    dropZone.addEventListener("drop", (e) => {
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) handleExcelFile(file);
+    });
+
+    $("resetDefaultBtn").addEventListener("click", () => {
+      clearStorage();
+      records = DEFAULT_RECORDS.map(normalizeRecord);
+      activeFileName = DEFAULT_FILE_NAME;
+      updateSummary();
+      renderAllList();
+      $("searchInput").value = "";
+      handleSearch();
+      closeUploadModal();
+      showToast("បានត្រឡប់ទៅឯកសារដើម");
+    });
+
+    // PWA Install Prompt & Offline Status
+    let deferredInstallPrompt = null;
+    const installModal = $("installModal");
+    const openInstallModal = () => installModal.classList.remove("hidden");
+    const closeInstallModal = () => installModal.classList.add("hidden");
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      $("installAppBtn").classList.add("hidden");
+      showToast("បានដំឡើងកម្មវិធីលើទូរស័ព្ទរួចរាល់!");
+    });
+
+    $("installAppBtn").addEventListener("click", async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          showToast("កំពុងដំឡើងកម្មវិធី...");
+        }
+        deferredInstallPrompt = null;
+      } else {
+        openInstallModal();
+      }
+    });
+    $("closeInstallBtn").addEventListener("click", closeInstallModal);
+    $("doneInstallBtn").addEventListener("click", closeInstallModal);
+    installModal.addEventListener("click", (e) => {
+      if (e.target === installModal) closeInstallModal();
+    });
+
+    function updateOnlineStatus() {
+      $("offlineBadge").classList.toggle("hidden", navigator.onLine);
+    }
+    window.addEventListener("online", updateOnlineStatus);
+    window.addEventListener("offline", updateOnlineStatus);
+    updateOnlineStatus();
+
+    // Hide install button if already running standalone
+    if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) {
+      $("installAppBtn").classList.add("hidden");
+    }
+    // Register Service Worker for offline PWA support
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    // Init
+    loadInitialData();
+    updateSummary();
+    renderAllList();
+    lucide.createIcons();
+  </script>
+</body>
+</html>
